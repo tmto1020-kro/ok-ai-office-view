@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오케이 AI 사무실</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* 오케이 AI 사무실 — 위: 사무실 평면도(대표실·클로드 자리·피클 자리·대회의실·휴게실), 아래: 안건 게시판(깃허브 이슈)
+   상태는 깃허브 댓글 시간으로 계산: 20분 안에 글 = 작업 중, 열린 '회의' 안건에서 1시간 안에 글 = 회의 중, 그 밖 = 휴식 */
+:root{color-scheme:light dark;
+--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#141210,#efebe6);--muted:light-dark(#6b655e,#a59d94);
+--line:light-dark(#d6d1ca,#3a3531);--soft:light-dark(#f4f2ef,#2a2622);--brick:light-dark(#c8371e,#ff6a4d);
+--floor:light-dark(#d9d3ca,#2b2723);--room:light-dark(#f7f5f2,#24211e);--wall:light-dark(#8c8379,#5a534c);
+--rep:light-dark(#141210,#efebe6);--claude:light-dark(#b4532a,#e08a5f);--pickle:light-dark(#3d7a3a,#7cc277)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px);max-width:1240px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:16px}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em;flex:1 1 260px}
+.sub{color:var(--muted);font-size:14px;margin:4px 0 0}
+button,select,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);padding:0 16px;font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button.brick{background:var(--brick);border-color:var(--brick);color:#fff}
+button.mini{min-height:34px;padding:0 10px;font-size:13px;font-weight:500}
+button:disabled,select:disabled,textarea:disabled,input:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-height:44px;width:100%}
+textarea{min-height:110px;resize:vertical}
+:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+.office{background:var(--floor);border-radius:18px;padding:14px;display:grid;gap:12px;
+ grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"rep cl pk meet" "rest rest rest meet"}
+.room{background:var(--room);border:2px solid var(--wall);border-radius:12px;padding:12px;min-height:150px;position:relative}
+.room h3{margin:0 0 8px;font-size:14px;color:var(--muted);font-weight:700}
+.r-rep{grid-area:rep}.r-cl{grid-area:cl}.r-pk{grid-area:pk}.r-meet{grid-area:meet;min-height:310px}.r-rest{grid-area:rest;min-height:120px}
+.desk{position:absolute;left:12px;right:12px;bottom:12px;height:26px;border-radius:6px;background:light-dark(#cbbfae,#3b352f)}
+.meet-table{position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);width:58%;height:46%;border-radius:40%;background:light-dark(#cbbfae,#3b352f)}
+.slot{display:flex;flex-wrap:wrap;gap:10px;position:relative;z-index:1}
+.agent{display:flex;flex-direction:column;align-items:center;gap:4px;width:92px;text-align:center}
+.av{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:20px;position:relative;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+.av.work{animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.av.work{animation:none}}
+.bubble{font-size:12px;line-height:1.3;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px 6px;max-width:92px;overflow-wrap:anywhere}
+.nm{font-weight:800;font-size:14px}
+.st{font-size:12px;color:var(--muted)}
+.main{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.panel h2{font-size:17px;margin:0 0 10px;font-weight:800}
+.topics{display:flex;flex-direction:column;gap:6px;max-height:520px;overflow:auto;margin-top:10px}
+.topic{text-align:left;background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500;display:flex;gap:8px;align-items:center}
+.topic.on{border-color:var(--brick);background:color-mix(in srgb,var(--brick) 9%,transparent)}
+.topic .cnt{margin-left:auto;font-size:13px;color:var(--muted);flex:none}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:6px;padding:0 5px;color:var(--muted);flex:none}
+.thead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.thead h2{flex:1 1 220px;margin:0;font-size:20px}
+.log{border-top:1px solid var(--line)}
+.msg{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.msg .av{width:36px;height:36px;font-size:14px;box-shadow:none}
+.meta{font-size:13px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.meta b{color:var(--ink);font-size:15px}
+.dec{font-size:12px;font-weight:700;color:#fff;background:var(--brick);border-radius:6px;padding:1px 7px}
+.txt{white-space:pre-wrap;overflow-wrap:anywhere}
+.compose{display:grid;gap:10px;margin-top:12px}
+.crow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.crow label{display:flex;gap:6px;align-items:center;font-size:15px}
+.crow input[type=checkbox]{width:18px;height:18px;min-height:auto}
+.empty{color:var(--muted);text-align:center;padding:24px 4px}
+.status{font-size:13px;color:var(--muted);min-height:20px;margin:8px 0}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);max-width:520px;width:calc(100% - 32px)}
+dialog form{display:grid;gap:10px}
+.note{font-size:13px;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.topics{max-height:240px}
+ .office{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"rep cl pk" "meet meet meet" "rest rest rest"}.r-meet{min-height:200px}}
+@media(max-width:600px){.office{grid-template-columns:minmax(0,1fr);grid-template-areas:"rep" "cl" "pk" "meet" "rest"}.room{min-height:120px}}
+</style>
+</head>
+<body>
+<div class="band">
+  <header>
+    <div style="flex:1 1 260px"><h1>오케이 AI 사무실</h1><p class="sub" id="repoLine">대표 · 클로드 · 피클이 함께 일하는 곳</p></div>
+    <button class="ghost" id="refresh">새로고침</button>
+    <button class="ghost" id="openSettings">연결 설정</button>
+  </header>
+  <p class="status" id="status"></p>
+
+  <section class="office" aria-label="사무실 평면도">
+    <div class="room r-rep"><h3>대표실</h3><div class="slot" id="slot-rep"></div><div class="desk"></div></div>
+    <div class="room r-cl"><h3>클로드 자리</h3><div class="slot" id="slot-claude"></div><div class="desk"></div></div>
+    <div class="room r-pk"><h3>피클 자리</h3><div class="slot" id="slot-pickle"></div><div class="desk"></div></div>
+    <div class="room r-meet"><h3>대회의실</h3><div class="meet-table"></div><div class="slot" id="slot-meet"></div></div>
+    <div class="room r-rest"><h3>휴게실</h3><div class="slot" id="slot-rest"></div></div>
+  </section>
+
+  <div class="main">
+    <section class="panel" aria-label="안건">
+      <h2>안건</h2>
+      <form id="newTopic" class="compose" style="margin-top:0">
+        <input id="newTitle" placeholder="새 안건 제목" aria-label="새 안건 제목" maxlength="100">
+        <div class="crow"><label><input type="checkbox" id="newMeet" checked> 회의 안건 (모두 회의실로)</label><button type="submit" style="margin-left:auto">추가</button></div>
+      </form>
+      <div class="crow" style="margin-top:10px"><button class="ghost mini" id="showOpen" aria-pressed="true">진행 중</button><button class="ghost mini" id="showDec" aria-pressed="false">결정 사항</button></div>
+      <div class="topics" id="topics"></div>
+    </section>
+
+    <section class="panel" aria-label="회의록">
+      <div id="threadView">
+        <div class="thead">
+          <h2 id="tTitle">안건을 고르세요</h2>
+          <button class="brick mini" id="callClaude" disabled>@claude 부르기</button>
+          <button class="ghost mini" id="copyPickle" disabled>피클에게 보낼 내용 복사</button>
+          <button class="ghost mini" id="closeTopic" disabled>안건 닫기</button>
+        </div>
+        <div class="log" id="log"><p class="empty">연결 설정 후 안건을 고르세요.</p></div>
+        <form class="compose" id="compose">
+          <textarea id="body" placeholder="의견을 쓰거나 피클 답을 붙여넣으세요" aria-label="댓글" disabled></textarea>
+          <div class="crow">
+            <label>누가 <select id="who" disabled style="width:auto"><option value="대표">대표</option><option value="피클">피클 (붙여넣기)</option></select></label>
+            <label><input type="checkbox" id="isDec" disabled> 결정 사항</label>
+            <button class="brick" id="send" type="submit" disabled style="margin-left:auto">남기기</button>
+          </div>
+        </form>
+      </div>
+      <div id="decView" hidden><div class="thead"><h2>결정 사항</h2></div><div class="log" id="decLog"></div></div>
+    </section>
+  </div>
+  <p class="note" style="margin-top:14px">회의 내용은 비공개 저장소에 저장되고, 열쇠(토큰)를 넣은 기기에서만 보입니다. 어르신 이름·연락처·건강 정보는 적지 마세요.</p>
+</div>
+
+<dialog id="settings">
+  <form method="dialog" id="setForm">
+    <h2 style="margin:0">연결 설정</h2>
+    <label>저장소 (아이디/저장소이름)<input id="repo" placeholder="예: okcenter/ok-ai-office" autocomplete="off"></label>
+    <label>깃허브 열쇠 (토큰)<input id="token" type="password" placeholder="github_pat_로 시작" autocomplete="off"></label>
+    <p class="note">열쇠는 이 기기 브라우저에만 저장되고 깃허브 외 다른 곳으로 보내지 않습니다. 회의 저장소의 "이슈 읽기·쓰기"만 허용된 열쇠를 쓰세요.</p>
+    <div class="crow"><button class="ghost" value="cancel" type="button" id="setCancel">닫기</button><button value="ok" id="setSave" style="margin-left:auto">저장</button></div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const AG={rep:{name:"대표",ch:"대",color:"var(--rep)"},claude:{name:"클로드",ch:"C",color:"var(--claude)"},pickle:{name:"피클",ch:"P",color:"var(--pickle)"}};
+let cfg={repo:"",token:""};try{cfg=JSON.parse(localStorage.getItem("okOffice")||"{}");cfg.repo=cfg.repo||"";cfg.token=cfg.token||""}catch(e){}
+let issues=[],comments={},cur=null,view="open",busy=false;
+const toast=t=>{const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),2000)};
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const fmt=s=>{const d=new Date(s);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`};
+
+async function gh(path,opt={}){
+  const r=await fetch("https://api.github.com/repos/"+cfg.repo+path,{...opt,headers:{"Accept":"application/vnd.github+json","Authorization":"Bearer "+cfg.token,...(opt.body?{"Content-Type":"application/json"}:{})}});
+  if(!r.ok)throw new Error(r.status+"");return r.status===204?null:r.json();
+}
+function roleOf(c){const login=(c.user&&c.user.login||"").toLowerCase();const b=(c.body||"").trim();
+  if(login.includes("claude")||b.startsWith("[클로드]"))return "claude";
+  if(b.startsWith("[피클]")||/with pickle/i.test(b))return "pickle";return "rep"}
+const clean=b=>(b||"").replace(/^\[(피클|클로드|결정)\]\s*/g,"").replace(/^\[(피클|클로드|결정)\]\s*/,"");
+const isDec=b=>/\[결정\]/.test(b||"");
+const isMeet=i=>(i.labels||[]).some(l=>(l.name||l)==="회의");
+
+function av(k,cls){const a=el("div","av"+(cls?" "+cls:""),AG[k].ch);a.style.background=AG[k].color;if(k==="rep")a.style.color="var(--bg)";return a}
+
+function statusOf(k){
+  const now=Date.now();let last=null,lastIssue=null;
+  for(const i of issues){for(const c of (comments[i.number]||[])){if(roleOf(c)!==k)continue;const t=Date.parse(c.created_at);if(!last||t>last){last=t;lastIssue=i}}
+    if(k==="rep"&&!(comments[i.number]||[]).length){const t=Date.parse(i.created_at);if(!last||t>last){last=t;lastIssue=i}}}
+  if(last&&now-last<20*60e3&&!(lastIssue&&isMeet(lastIssue)))return {s:"work",label:"작업 중",at:last,issue:lastIssue};
+  if(last&&lastIssue&&isMeet(lastIssue)&&lastIssue.state==="open"&&now-last<60*60e3)return {s:"meet",label:"회의 중",at:last,issue:lastIssue};
+  return {s:"rest",label:"휴식",at:last,issue:lastIssue};
+}
+function pickleLimit(){let v=null,t=0;for(const n in comments)for(const c of comments[n]){if(roleOf(c)!=="pickle")continue;const m=(c.body||"").match(/한도[:\s]*([0-9]{1,3})\s*%/);const ct=Date.parse(c.created_at);if(m&&ct>t){t=ct;v=m[1]}}return v}
+
+function renderOffice(){
+  for(const id of["slot-rep","slot-claude","slot-pickle","slot-meet","slot-rest"])$(id).textContent="";
+  for(const k of Object.keys(AG)){
+    const s=statusOf(k);const box=el("div","agent");box.append(av(k,s.s==="work"?"work":""));
+    box.append(el("div","nm",AG[k].name));
+    let st=s.label+(s.at?" · "+fmt(s.at):"");box.append(el("div","st",st));
+    if(k==="pickle"){const l=pickleLimit();if(l!=null)box.append(el("div","bubble","한도 "+l+"% 남음"))}
+    if(s.s==="work"&&s.issue)box.append(el("div","bubble",s.issue.title));
+    const target=s.s==="meet"?"slot-meet":s.s==="rest"?"slot-rest":"slot-"+k;$(target).append(box);
+  }
+}
+
+function renderTopics(){
+  const box=$("topics");box.textContent="";
+  const list=issues.filter(i=>i.state==="open");
+  if(!cfg.repo){box.append(el("p","empty","오른쪽 위 '연결 설정'부터 해 주세요."));return}
+  if(!list.length){box.append(el("p","empty","진행 중인 안건이 없습니다."));return}
+  for(const i of list){const b=el("button","topic"+(i.number===cur?" on":""));
+    if(isMeet(i))b.append(el("span","tag","회의"));b.append(el("span",null,i.title));b.append(el("span","cnt",(i.comments||0)+"개"));
+    b.addEventListener("click",()=>{cur=i.number;setView("open");renderAll()});box.append(b)}
+}
+function msgRow(k,body,at,issueTitle){
+  const row=el("div","msg");row.append(av(k));const r=el("div");const meta=el("div","meta");
+  meta.append(el("b",null,AG[k].name),el("span",null,fmt(at)));if(isDec(body))meta.append(el("span","dec","결정"));
+  if(issueTitle)meta.append(el("span",null,"· "+issueTitle));r.append(meta,el("div","txt",clean(body)));row.append(r);return row;
+}
+function renderThread(){
+  const i=issues.find(x=>x.number===cur);const log=$("log");log.textContent="";
+  const on=!!(i&&cfg.token);for(const id of["callClaude","copyPickle","closeTopic","body","who","isDec","send"])$(id).disabled=!on||busy;
+  if(!i){$("tTitle").textContent="안건을 고르세요";log.append(el("p","empty","왼쪽에서 안건을 고르세요."));return}
+  $("tTitle").textContent=i.title;
+  if(i.body)log.append(msgRow("rep",i.body,i.created_at));
+  const cs=comments[i.number]||[];if(!cs.length&&!i.body)log.append(el("p","empty","아직 아무도 말하지 않았습니다."));
+  for(const c of cs)log.append(msgRow(roleOf(c),c.body,c.created_at));
+}
+function renderDecisions(){const log=$("decLog");log.textContent="";const out=[];
+  for(const i of issues)for(const c of (comments[i.number]||[]))if(isDec(c.body))out.push([c,i]);
+  out.sort((a,b)=>Date.parse(b[0].created_at)-Date.parse(a[0].created_at));
+  if(!out.length){log.append(el("p","empty","아직 결정 사항이 없습니다."));return}
+  for(const [c,i] of out)log.append(msgRow(roleOf(c),c.body,c.created_at,i.title))}
+function setView(v){view=v;$("threadView").hidden=v!=="open";$("decView").hidden=v!=="dec";$("showOpen").setAttribute("aria-pressed",v==="open");$("showDec").setAttribute("aria-pressed",v==="dec")}
+function renderAll(){$("repoLine").textContent=cfg.repo?"연결된 회의 저장소: "+cfg.repo:"대표 · 클로드 · 피클이 함께 일하는 곳";renderOffice();renderTopics();renderThread();renderDecisions()}
+
+async function load(){
+  if(!cfg.repo||!cfg.token){$("status").textContent="'연결 설정'에서 저장소와 열쇠를 넣어 주세요.";renderAll();return}
+  $("status").textContent="불러오는 중…";
+  try{
+    const all=await gh("/issues?state=all&per_page=50&sort=updated");issues=all.filter(i=>!i.pull_request);
+    const recent=issues.slice(0,25);
+    await Promise.all(recent.map(async i=>{comments[i.number]=await gh(`/issues/${i.number}/comments?per_page=100`)}));
+    if(!cur){const o=issues.find(i=>i.state==="open");if(o)cur=o.number}
+    $("status").textContent="마지막 확인 "+fmt(Date.now());
+  }catch(e){$("status").textContent=e.message==="401"?"열쇠가 맞지 않습니다. 연결 설정을 확인하세요.":e.message==="404"?"저장소를 찾지 못했습니다. 이름과 열쇠 권한을 확인하세요.":"불러오지 못했습니다 ("+e.message+")"}
+  renderAll();
+}
+async function post(body){const i=issues.find(x=>x.number===cur);if(!i)return;busy=true;renderThread();
+  try{await gh(`/issues/${i.number}/comments`,{method:"POST",body:JSON.stringify({body})});await load();return true}
+  catch(e){toast("남기지 못했습니다 ("+e.message+")")}finally{busy=false;renderThread()}}
+
+$("compose").addEventListener("submit",async e=>{e.preventDefault();let t=$("body").value.trim();if(!t)return;
+  const pre=($("isDec").checked?"[결정] ":"")+($("who").value==="피클"?"[피클] ":"");
+  if(await post(pre+t)){$("body").value="";$("isDec").checked=false;toast("남겼습니다")}});
+$("callClaude").addEventListener("click",async()=>{if(await post("@claude 이 안건의 회의록을 읽고 클로드로서 의견을 남겨 주세요."))toast("클로드를 불렀습니다. 1~3분 뒤 새로고침하세요")});
+$("copyPickle").addEventListener("click",async()=>{const i=issues.find(x=>x.number===cur);if(!i)return;
+  const cs=(comments[i.number]||[]).slice(-12).map(c=>`[${AG[roleOf(c)].name}] ${clean(c.body)}`).join("\n")||"(아직 의견 없음)";
+  const txt=`깃허브 ${cfg.repo} 저장소 이슈 #${i.number} "${i.title}" 회의에 피클로 참여해 줘.\n지금까지 회의록:\n${cs}\n\n피클 입장에서 할 수 있는 일(전화, 예약, 알아보기, 일정)을 중심으로 5줄 이내로 의견을 써 줘. 맨 앞에 [피클] 을 붙이고, 남은 한도를 "한도: 00%"로 마지막 줄에 적어 줘. 가능하면 그 이슈에 직접 댓글로 남겨 줘.`;
+  try{await navigator.clipboard.writeText(txt);toast("복사했습니다")}catch(e){$("body").value=txt;toast("아래 칸에 넣었습니다. 직접 복사하세요")}});
+$("closeTopic").addEventListener("click",async()=>{const i=issues.find(x=>x.number===cur);if(!i)return;
+  try{await gh(`/issues/${i.number}`,{method:"PATCH",body:JSON.stringify({state:"closed"})});cur=null;await load();toast("안건을 닫았습니다")}catch(e){toast("닫지 못했습니다")}});
+$("newTopic").addEventListener("submit",async e=>{e.preventDefault();const t=$("newTitle").value.trim();if(!t||!cfg.token)return;
+  try{const r=await gh("/issues",{method:"POST",body:JSON.stringify({title:t,labels:$("newMeet").checked?["회의"]:[]})});cur=r.number;$("newTitle").value="";await load();toast("안건을 만들었습니다")}
+  catch(e){toast("만들지 못했습니다 ("+e.message+")")}});
+$("showOpen").addEventListener("click",()=>setView("open"));$("showDec").addEventListener("click",()=>setView("dec"));
+$("refresh").addEventListener("click",load);
+$("openSettings").addEventListener("click",()=>{$("repo").value=cfg.repo;$("token").value=cfg.token;$("settings").showModal()});
+$("setCancel").addEventListener("click",()=>$("settings").close());
+$("setForm").addEventListener("submit",e=>{e.preventDefault();cfg={repo:$("repo").value.trim().replace(/^https?:\/\/github\.com\//,"").replace(/\/$/,""),token:$("token").value.trim()};
+  try{localStorage.setItem("okOffice",JSON.stringify(cfg))}catch(err){}$("settings").close();issues=[];comments={};cur=null;load()});
+setInterval(()=>{if(document.visibilityState==="visible"&&cfg.token)load()},120000);
+load();
+}
+</script>
+</body>
+</html>
